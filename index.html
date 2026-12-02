@@ -21,6 +21,12 @@
     h1 { margin: 0; font-size: 17px; font-weight: 650; }
     .subtitle { margin-top: 3px; color: #747982; font-size: 12px; }
     .local { display: flex; align-items: center; gap: 7px; color: #39704c; background: #edf7ef; border-radius: 99px; padding: 8px 11px; font-size: 12px; }
+    .local.warning { color: #8a5a00; background: #fff6df; }
+    .local.warning .dot { background: #d99000; }
+    .local.ready .dot { background: #48a362; }
+    .context { display: none; margin: 14px 20px 0; padding: 11px 13px; border: 1px solid #cfe0ff; border-radius: 12px; background: #f5f8ff; color: #31558f; font-size: 13px; }
+    .context.visible { display: block; }
+    .context strong { color: #202124; }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: #48a362; }
     #messages { flex: 1; overflow-y: auto; padding: 28px 24px 20px; }
     .welcome { max-width: 650px; margin: 8vh auto 30px; text-align: center; }
@@ -64,7 +70,7 @@
           <div class="subtitle">Seu assistente para aprender e encontrar</div>
         </div>
       </div>
-      <div class="local"><span class="dot"></span> Roda neste Mac</div>
+      <div class="local" id="health" title="Verificando Ollama…"><span class="dot"></span> <span>Verificando…</span></div>
     </header>
 
     <section id="messages" aria-live="polite">
@@ -74,6 +80,8 @@
         <p>Pergunte sobre o Mac com suas palavras. Também posso procurar arquivos e pastas pelo nome e mostrar onde estão no Finder.</p>
       </div>
     </section>
+
+    <div class="context" id="context" role="status"></div>
 
     <nav class="suggestions" aria-label="Sugestões">
       <button type="button">Como abro o Finder?</button>
@@ -94,6 +102,53 @@
     const messagesElement = document.querySelector("#messages");
     const sendButton = document.querySelector("#send");
     const history = [];
+    let contextPath = "";
+
+    async function loadHealth() {
+      const health = document.querySelector("#health");
+      const label = health.querySelector("span:last-child");
+      try {
+        const response = await fetch("/api/health");
+        const status = await response.json();
+        if (status.ok) {
+          label.textContent = "Ollama pronto";
+          health.title = `Modelo: ${status.modelName}`;
+          health.classList.add("ready");
+          return;
+        }
+
+        label.textContent = status.ollama ? "Modelo não instalado" : "Ollama indisponível";
+        health.title = status.error || "Confira o Ollama e tente novamente.";
+        health.classList.add("warning");
+      } catch {
+        label.textContent = "Servidor indisponível";
+        health.title = "Não consegui verificar o estado do Guia do Mac.";
+        health.classList.add("warning");
+      }
+    }
+
+    async function loadFinderContext() {
+      const pathFromFinder = new URLSearchParams(window.location.search).get("path");
+      if (!pathFromFinder) return;
+
+      try {
+        const response = await fetch(`/api/context?path=${encodeURIComponent(pathFromFinder)}`);
+        const context = await response.json();
+        if (!response.ok) throw new Error(context.error || "Não consegui validar o item selecionado.");
+        contextPath = context.path;
+        const contextElement = document.querySelector("#context");
+        const label = document.createElement("strong");
+        label.textContent = `${context.kind} selecionada: `;
+        const name = document.createTextNode(context.name);
+        const pathElement = document.createElement("span");
+        pathElement.textContent = context.path;
+        contextElement.replaceChildren(label, name, document.createElement("br"), pathElement);
+        contextElement.classList.add("visible");
+        input.placeholder = `Pergunte sobre ${context.name}…`;
+      } catch (error) {
+        addBubble(`Não consegui carregar o item selecionado: ${error.message}`, "assistant");
+      }
+    }
 
     function addBubble(text, kind) {
       document.querySelector("#welcome")?.remove();
@@ -226,7 +281,7 @@
         const response = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: history })
+          body: JSON.stringify({ messages: history, contextPath })
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Não consegui responder.");
@@ -257,6 +312,9 @@
     document.querySelectorAll(".suggestions button").forEach((button) => {
       button.addEventListener("click", () => sendMessage(button.textContent));
     });
+
+    loadHealth();
+    loadFinderContext();
   </script>
 </body>
 </html>

@@ -17,7 +17,27 @@ No Terminal, dentro desta pasta:
 npm start
 ```
 
-Depois abra <http://localhost:3000>. Também é possível abrir `Abrir Guia do Mac.command` no Finder; o lançador abre o Ollama, inicia o servidor e abre a página.
+Depois abra <http://localhost:3000>. O Guia verifica automaticamente se o Ollama e o modelo estão disponíveis e mostra o diagnóstico no topo da página. Também é possível abrir `Abrir Guia do Mac.command` no Finder; o lançador abre o Ollama, inicia o servidor e abre a página.
+
+Se a porta padrão estiver ocupada, escolha outra antes de iniciar:
+
+```bash
+GUIA_PORT=3001 npm start
+```
+
+O modelo padrão é `qwen3.5:4b`. Para usar outro modelo:
+
+```bash
+GUIA_MODEL=outro-modelo npm start
+```
+
+Para abrir o Guia já com um item do Finder como contexto, use uma URL neste formato:
+
+```text
+http://localhost:3000/?path=/Users/seu-usuario/Documentos/arquivo.pdf
+```
+
+Essa é a ponte usada pela futura Action Extension do Finder. O caminho é validado pelo servidor antes de entrar na conversa.
 
 ## Privacidade e ações
 
