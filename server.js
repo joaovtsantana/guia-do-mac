@@ -338,6 +338,17 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    const staticFiles = {
+      "/styles.css": "text/css; charset=utf-8",
+      "/app.js": "application/javascript; charset=utf-8"
+    };
+    if (request.method === "GET" && staticFiles[url.pathname]) {
+      const content = await fs.readFile(path.join(__dirname, url.pathname.slice(1)));
+      response.writeHead(200, { "Content-Type": staticFiles[url.pathname] });
+      response.end(content);
+      return;
+    }
+
     if (request.method === "GET" && url.pathname === "/api/health") {
       sendJSON(response, 200, await getOllamaStatus());
       return;
